@@ -1,0 +1,11 @@
+/target/
+/dist/
+/.work/
+/.env
+.env.*
+*credentials*.json
+*client_secret*.json
+*token*.json
+/history/
+*.exe
+*.zip

@@ -1,0 +1,59 @@
+name: Windows portátil
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-2025
+    env:
+      CARGO_TERM_COLOR: always
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configurar Rust
+        run: rustup toolchain install 1.100.1 --profile minimal --component rustfmt
+      - name: Verificar formatação
+        run: cargo +1.100.1 fmt --all -- --check
+      - name: Testar
+        run: cargo +1.100.1 test --locked
+      - name: Compilar
+        run: cargo +1.100.1 build --locked --release
+      - name: Empacotar
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          Copy-Item target/release/cursotube-uploader.exe dist/CursoTube-Uploader.exe
+          Compress-Archive -Path dist/CursoTube-Uploader.exe,README.md,LICENSE -DestinationPath dist/CursoTube-Uploader-Windows-x64.zip
+          Get-ChildItem dist -File | ForEach-Object {
+            '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
+          } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: CursoTube-Uploader-Windows-x64
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: CursoTube-Uploader-Windows-x64
+          path: dist
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" dist/CursoTube-Uploader.exe dist/CursoTube-Uploader-Windows-x64.zip dist/SHA256SUMS.txt
+          --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
