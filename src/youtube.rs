@@ -28,6 +28,7 @@ const FILE_LIMIT: u64 = 256 * 1024 * 1024 * 1024;
 pub struct Channel {
     pub id: String,
     pub title: String,
+    pub uploads: String,
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Playlist {
@@ -144,15 +145,23 @@ impl Youtube {
         }
     }
     pub fn channels(&mut self, cancel: &AtomicBool) -> Result<Vec<Channel>> {
-        self.pages("channels", &[("part", "snippet"), ("mine", "true")], cancel)?
-            .into_iter()
-            .map(|v| {
-                Ok(Channel {
-                    id: required(&v["id"], "ID do canal")?,
-                    title: required(&v["snippet"]["title"], "título")?,
-                })
+        self.pages(
+            "channels",
+            &[("part", "snippet,contentDetails"), ("mine", "true")],
+            cancel,
+        )?
+        .into_iter()
+        .map(|v| {
+            Ok(Channel {
+                id: required(&v["id"], "ID do canal")?,
+                title: required(&v["snippet"]["title"], "título")?,
+                uploads: required(
+                    &v["contentDetails"]["relatedPlaylists"]["uploads"],
+                    "playlist de envios",
+                )?,
             })
-            .collect()
+        })
+        .collect()
     }
     pub fn playlists(&mut self, channel: &str, cancel: &AtomicBool) -> Result<Vec<Playlist>> {
         let mut list: Vec<_> = self
@@ -235,6 +244,47 @@ impl Youtube {
             .collect::<Result<Vec<_>>>()?;
         items.sort_by_key(|i| i.position);
         Ok(items)
+    }
+    pub fn video(&mut self, channel: &str, id: &str) -> Result<Value> {
+        let page: Page = self
+            .call(
+                Method::GET,
+                "videos",
+                &[("part", "snippet,status"), ("id", id)],
+                None,
+            )?
+            .json()?;
+        page.items
+            .into_iter()
+            .find(|v| {
+                v["id"].as_str() == Some(id)
+                    && model::owned_by(channel, v["snippet"]["channelId"].as_str())
+            })
+            .context("O vídeo está indisponível ou pertence a outro canal.")
+    }
+    pub fn update_video(
+        &mut self,
+        channel: &str,
+        original: &crate::video::VideoEdit,
+        edit: &crate::video::VideoEdit,
+    ) -> Result<crate::video::VideoEdit> {
+        let current = self.video(channel, &original.id)?;
+        if &crate::video::VideoEdit::from_resource(&current)? != original {
+            bail!(
+                "Os detalhes do vídeo mudaram no YouTube. Feche e abra o editor para atualizá-los."
+            );
+        }
+        let Some((parts, body)) = edit.update_body(original, &current)? else {
+            return Ok(edit.clone());
+        };
+        let response: Value = self
+            .call(Method::PUT, "videos", &[("part", &parts)], Some(body))?
+            .json()?;
+        let mut updated = current;
+        for part in parts.split(',') {
+            updated[part] = response[part].clone();
+        }
+        crate::video::VideoEdit::from_resource(&updated)
     }
     pub fn add(&mut self, playlist: &str, video: &str) -> Result<()> {
         let body = json!({"snippet":{"playlistId":playlist,"resourceId":{"kind":"youtube#video","videoId":video}}});

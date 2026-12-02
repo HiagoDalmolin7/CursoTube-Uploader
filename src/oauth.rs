@@ -158,7 +158,7 @@ pub fn connect(
             );
             continue;
         }
-        let body = "Retorno recebido. Volte ao CursoTube Uploader.";
+        let body = "Retorno recebido. Volte ao CanalDesk.";
         let _ = write!(stream, "HTTP/1.1 200 OK\r\nContent-Type: text/plain; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}", body.len(), body);
         if cancel.load(Ordering::Relaxed) {
             bail!("Conexão cancelada.");

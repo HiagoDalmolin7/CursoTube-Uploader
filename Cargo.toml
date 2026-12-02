@@ -1,6 +1,6 @@
 [package]
-name = "cursotube-uploader"
-version = "2.0.0"
+name = "canaldesk"
+version = "2.1.0"
 edition = "2021"
 license = "MIT"
 

@@ -29,14 +29,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Path dist | Out-Null
-          Copy-Item target/release/cursotube-uploader.exe dist/CursoTube-Uploader.exe
-          Compress-Archive -Path dist/CursoTube-Uploader.exe,README.md,LICENSE -DestinationPath dist/CursoTube-Uploader-Windows-x64.zip
+          Copy-Item target/release/canaldesk.exe dist/CanalDesk.exe
+          Compress-Archive -Path dist/CanalDesk.exe,README.md,LICENSE -DestinationPath dist/CanalDesk-Windows-x64.zip
           Get-ChildItem dist -File | ForEach-Object {
             '{0}  {1}' -f (Get-FileHash $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant(), $_.Name
           } | Set-Content -Encoding ascii dist/SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: CursoTube-Uploader-Windows-x64
+          name: CanalDesk-Windows-x64
           path: dist/
           if-no-files-found: error
 
@@ -49,11 +49,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: CursoTube-Uploader-Windows-x64
+          name: CanalDesk-Windows-x64
           path: dist
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: >
-          gh release create "$GITHUB_REF_NAME" dist/CursoTube-Uploader.exe dist/CursoTube-Uploader-Windows-x64.zip dist/SHA256SUMS.txt
+          gh release create "$GITHUB_REF_NAME" dist/CanalDesk.exe dist/CanalDesk-Windows-x64.zip dist/SHA256SUMS.txt
           --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes
